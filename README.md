@@ -36,7 +36,7 @@ const doc = new DOMParser({ errorHandler() {} }).parseFromString(xml);
 ## Setup
 
 ```bash
-git clone <this-repo-url>
+git clone https://github.com/arthurdbpt/expo-plist-xmldom-0.9-repro
 cd expo-plist-xmldom-0.9-repro
 npm install
 node repro.js
