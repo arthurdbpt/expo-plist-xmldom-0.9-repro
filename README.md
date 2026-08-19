@@ -156,8 +156,6 @@ In `packages/@expo/plist/src/parse.ts`:
 - `'text/xml'` fixes Bug 1.
 - `.trim()` fixes Bug 2 — safe, since well-formed XML has no meaningful
   leading/trailing whitespace to preserve.
-- `errorHandler` is deliberately left unchanged — see "Investigating a third
-  claim" below.
 
 And in `packages/@expo/plist/package.json`, widen the dependency range so
 `0.9.x` consumers aren't broken while `0.8.x` consumers keep working:
@@ -166,49 +164,6 @@ And in `packages/@expo/plist/package.json`, widen the dependency range so
 - "@xmldom/xmldom": "^0.8.8"
 + "@xmldom/xmldom": "^0.8.8 || ^0.9.0"
 ```
-
-## Investigating a third claim: is `errorHandler` silently broken by the `onError` rename?
-
-It was suggested that `@xmldom/xmldom@0.9.x` renamed the `errorHandler`
-constructor option to `onError`, silently dropping `@expo/plist`'s
-`errorHandler() {}` (used to suppress non-fatal warnings from being printed
-to stderr), and that the fix should also switch to `onError() {}`.
-
-Testing this directly against `@xmldom/xmldom@0.9.11`'s source
-(`lib/dom-parser.js:153`) shows a backward-compat shim:
-
-```js
-this.onError = options.onError || options.errorHandler;
-```
-
-When `errorHandler` is passed as a *function* — which is exactly how
-`@expo/plist` calls it (`{ errorHandler() {} }`) — it is still wired up
-correctly under 0.9.x. Confirmed with `@xmldom/xmldom@0.9.11`:
-
-```js
-const { DOMParser } = require('@xmldom/xmldom');
-const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<a>1</a>';
-// exact @expo/plist call shape — no stderr output, suppression still works
-new DOMParser({ errorHandler() {} }).parseFromString(xml, 'text/xml');
-```
-
-More importantly, switching to `onError` (as suggested) would **regress
-0.8.x support**. Tested directly against `@xmldom/xmldom@0.8.10`:
-
-| Handler passed | Warning suppressed under 0.8.x? |
-|---|---|
-| `errorHandler() {}` | Yes |
-| `onError() {}` | **No** — `[xmldom warning] ...` still printed to stderr |
-
-`0.8.x` never wired up `onError` at all — only `errorHandler` suppresses
-console output there. Since `@expo/plist` needs to keep supporting both
-`^0.8.8` and `^0.9.0` (see the widened range above), switching to `onError`
-would silently reintroduce stderr noise for every project still resolving
-`0.8.x`.
-
-**Conclusion:** no third bug. `errorHandler() {}` should stay exactly as-is
-— it already works correctly across both version ranges without
-modification.
 
 ## Environment
 
